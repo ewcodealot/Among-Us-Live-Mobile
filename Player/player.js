@@ -765,9 +765,24 @@ socket.on('player:voted_out', ({ role }) => {
     document.getElementById('deadPopup').setAttribute('aria-hidden', 'false');
 });
 
+function scrollMeetingToTop() {
+    const resetScrollPositions = () => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+
+        const voteScreen = document.getElementById('voteScreen');
+        const votePlayerList = document.getElementById('votePlayerList');
+        if (voteScreen) voteScreen.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+        if (votePlayerList) votePlayerList.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    };
+
+    resetScrollPositions();
+    requestAnimationFrame(resetScrollPositions);
+}
+
 function emergencyMeeting() {
     closeActionsDropdown();
     socket.emit('player:emergency_meeting');
+    scrollMeetingToTop();
 }
 
 socket.on('meeting:state', ({ active, phase, type, bodyName, reporterName }) => {
@@ -797,6 +812,9 @@ socket.on('meeting:state', ({ active, phase, type, bodyName, reporterName }) => 
     const showVoteScreen = currentMeetingPhase === 'voting' || currentMeetingPhase === 'results';
     voteScreen.style.display = showVoteScreen ? 'flex' : 'none';
     voteScreen.setAttribute('aria-hidden', String(!showVoteScreen));
+    if (active || showVoteScreen) {
+        scrollMeetingToTop();
+    }
     if (currentMeetingPhase === 'voting') {
         renderVotePlayerList();
     } else if (currentMeetingPhase === 'results') {
