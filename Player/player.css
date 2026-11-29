@@ -1,3 +1,46 @@
+@property --player-gradient-angle {
+    syntax: "<angle>";
+    inherits: true;
+    initial-value: 45deg;
+}
+@property --player-gradient-color {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #000000;
+}
+@property --player-gradient-dark {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #000000;
+}
+@property --player-gradient-mid {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #000000;
+}
+body {
+    --player-gradient-angle: 45deg;
+    --player-gradient-color: #000000;
+    --player-gradient-dark: #000000;
+    --player-gradient-mid: #000000;
+    background: linear-gradient(
+        var(--player-gradient-angle),
+        #000000,
+        var(--player-gradient-dark),
+        var(--player-gradient-mid),
+        var(--player-gradient-color)
+    );
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    background-size: cover;
+}
+body.player-gradient-transition {
+    transition:
+        --player-gradient-angle 1s ease-in-out,
+        --player-gradient-color 1s ease-in-out,
+        --player-gradient-dark 1s ease-in-out,
+        --player-gradient-mid 1s ease-in-out;
+}
 form {
     flex-direction: column;
     justify-content:center;

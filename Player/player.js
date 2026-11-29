@@ -5,6 +5,10 @@ let currentTeam = null;
 let currentPlayerId = null;
 let knownPlayers = [];
 let selectedPlayerColor;
+const randomGradientAngle = Math.floor(Math.random() * 359);
+const playerGradientAngle = randomGradientAngle < 45
+    ? randomGradientAngle
+    : randomGradientAngle + 1;
 let isWaitingLobby = false;
 let currentMeetingPhase = 'none';
 let selectedVoteId = null;
@@ -33,9 +37,22 @@ function getMutedPlayerColor(color) {
     ).join('')}`;
 }
 
-function updatePageBackground(color) {
+function getPlayerColorShade(color, intensity) {
+    const channels = color.slice(1).match(/.{2}/g).map((channel) =>
+        Math.round(parseInt(channel, 16) * intensity)
+    );
+    return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function updatePageBackground(color, animateJoin = false) {
     if (isValidPlayerColor(color)) {
-        document.body.style.backgroundColor = getMutedPlayerColor(color);
+        if (animateJoin) {
+            document.body.classList.add('player-gradient-transition');
+            document.body.style.setProperty('--player-gradient-angle', `${playerGradientAngle}deg`);
+        }
+        document.body.style.setProperty('--player-gradient-color', color);
+        document.body.style.setProperty('--player-gradient-dark', getPlayerColorShade(color, 0.15));
+        document.body.style.setProperty('--player-gradient-mid', getPlayerColorShade(color, 0.4));
     }
 }
 
@@ -59,25 +76,13 @@ if (playerNameInput.value.trim()) {
 }
 updatePageBackground(selectedPlayerColor);
 
-playerNameInput.addEventListener('input', () => {
-    const storedColor = localStorage.getItem(colorStorageKey(playerNameInput.value));
-    if (!isValidPlayerColor(storedColor)) return;
-
-    selectedPlayerColor = storedColor;
-    playerColorSelect.value = storedColor;
-    updatePageBackground(selectedPlayerColor);
-});
-
 playerColorSelect.addEventListener('input', () => {
     if (!isValidPlayerColor(playerColorSelect.value)) {
         playerColorSelect.value = selectedPlayerColor;
-        document.getElementById('playerColorHint').textContent =
-            'That color is too light. Please choose a darker shade.';
         return;
     }
 
     selectedPlayerColor = playerColorSelect.value;
-    document.getElementById('playerColorHint').textContent = '';
     updatePageBackground(selectedPlayerColor);
     const name = playerNameInput.value.trim();
     if (name) {
@@ -119,6 +124,12 @@ function joinLobby() {
     if (!name || !code) {
         alert("Please enter a name and room code!");
         return;
+    }
+
+    const storedColor = localStorage.getItem(colorStorageKey(name));
+    if (isValidPlayerColor(storedColor)) {
+        selectedPlayerColor = storedColor;
+        playerColorSelect.value = storedColor;
     }
 
     localStorage.setItem(colorStorageKey(name), selectedPlayerColor);
@@ -524,7 +535,7 @@ socket.on('join_success', (data) => {
     if (isValidPlayerColor(data.color)) {
         selectedPlayerColor = data.color;
         playerColorSelect.value = data.color;
-        updatePageBackground(data.color);
+        updatePageBackground(data.color, true);
         localStorage.setItem(colorStorageKey(playerNameInput.value), data.color);
     }
 });

@@ -1,6 +1,10 @@
 body {
     display: flex;
     flex-direction: column;
+    background: linear-gradient(45deg, #000000, #08282b, #105a61);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    background-size: cover;
 }
 #main {
     flex-grow:1;
