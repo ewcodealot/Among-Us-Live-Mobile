@@ -45,9 +45,12 @@ form {
     flex-direction: column;
     justify-content:center;
     margin-inline:auto;
+    
 }
 form button {
     margin-inline:auto;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
 }
 #gameCode {
     padding:10px;
@@ -59,13 +62,16 @@ form button {
     display:block;
     min-width:50px;
     height:50px;
-    color:white;
-    background-color: #111111;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
     border:3px solid #ffffff;
     margin-inline:auto;
+    color:white;
 }
 #gameCode:focus {
     outline:none;
+    border:3px solid #ffffff;
+    color:white;
 }
 #gameCode::placeholder {
     color:white;
@@ -81,9 +87,10 @@ form button {
     min-width:50px;
     height:50px;
     color:white;
-    background-color: #111111;
     border:3px solid #ffffff;
     margin-inline:auto;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
 }
 #playerName:focus {
     outline:none;
@@ -113,7 +120,7 @@ form button {
 }
 #tasks li input[type="checkbox"] {
     margin-right: 10px;
-    transform:scale(1.25);
+    transform:scale(1.5);
 }
 .collapsibleButton {
     margin-inline:auto;
@@ -126,7 +133,8 @@ form button {
     width: min(90%, 700px);
     height:50px;
     color:white;
-    background-color: #111111;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
     border:3px solid #ffffff;
     margin-top: 20px;
 }
@@ -149,7 +157,8 @@ form button {
     flex-direction:column;
     min-width:175px;
     color:white;
-    background-color: #111111;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
     border:3px solid #ff0000;
     margin-top: 20px;
     transition-duration: 0.3s;
@@ -173,7 +182,8 @@ form button {
     flex-direction:column;
     min-width:175px;
     color:white;
-    background-color: #111111;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
     border:3px solid #ff0000;
     margin-top: 20px;
     transition-duration: 0.3s;
@@ -197,7 +207,8 @@ form button {
     flex-direction:column;
     min-width:175px;
     color:white;
-    background-color: #111111;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
     border:3px solid #ff0000;
     margin-top: 20px;
     transition-duration: 0.3s;
@@ -220,7 +231,8 @@ form button {
     display:flex;
     flex-direction:column;
     min-width:175px;
-    background-color:#111111;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
     border:3px solid #ff0000;
     margin-top:20px;
     transition-duration:0.3s;
@@ -525,7 +537,8 @@ form button {
 }
 #playerColorSelect {
     border: 3px solid white;
-    background-color: #111111;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
     padding:2px;
     border-radius:8px;
     width:50%;
@@ -535,6 +548,10 @@ form button {
     height:100px;
     max-height:100px;
     min-height:100px;
+}
+#playerColorSelect[type = color] {
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter: blur(20px);
 }
 .player-entry {
     padding:8px;
