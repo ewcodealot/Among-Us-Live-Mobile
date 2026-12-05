@@ -6,10 +6,14 @@ const displayCode = document.getElementById('displayCode');
 const playerList = document.getElementById('playerList');
 const emergencyMeetingButton = document.getElementById('hostEmergencyMeeting');
 const completeSabotageButton = document.getElementById('hostCompleteSabotage');
+const endGameButton = document.getElementById('hostEndGame');
 let resultsContinueTimeout = null;
 let gameResultCooldownTimer = null;
 let gameAnalyticsBlob = null;
 let gameAnalyticsFilename = '';
+let timerState = null;
+let timerServerOffsetMs = 0;
+let timerDisplayInterval = null;
 const { getPlayerTextColor, isValidPlayerColor } = window.PlayerColors;
 
 function applyPlayerColor(element, color) {
@@ -20,12 +24,68 @@ function applyPlayerColor(element, color) {
     element.style.color = getPlayerTextColor(color);
 }
 
+function formatTimer(milliseconds) {
+    const totalSeconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function getTimerRemainingMs(timer) {
+    if (!timer) return null;
+    if (Number.isFinite(timer.endsAt)) {
+        return Math.max(0, timer.endsAt - (Date.now() + timerServerOffsetMs));
+    }
+    return Number.isFinite(timer.remainingMs) ? Math.max(0, timer.remainingMs) : null;
+}
+
+function renderTimerState() {
+    const timerList = document.getElementById('hostTimerList');
+    const timerPanel = document.getElementById('hostTimerPanel');
+    timerList.replaceChildren();
+    const addTimer = (label, remainingMs, suffix = '') => {
+        if (remainingMs === null) return;
+        const item = document.createElement('li');
+        item.textContent = `${label}: ${formatTimer(remainingMs)}${suffix}`;
+        timerList.appendChild(item);
+    };
+
+    addTimer('Discussion', getTimerRemainingMs(timerState?.discussion));
+    addTimer('Voting', getTimerRemainingMs(timerState?.voting));
+    if (timerState?.game?.enabled) {
+        addTimer(
+            'Game timer',
+            getTimerRemainingMs(timerState.game),
+            timerState.game.paused ? ' (paused)' : ''
+        );
+    }
+    if (timerState?.sabotage?.enabled && timerState.sabotage.title) {
+        addTimer(
+            `Impostors win (${timerState.sabotage.title})`,
+            getTimerRemainingMs(timerState.sabotage)
+        );
+    }
+    timerPanel.style.display = timerList.childElementCount > 0 ? 'block' : 'none';
+}
+
+socket.on('timers:state', (state) => {
+    if (!state || typeof state !== 'object') return;
+    timerState = state;
+    timerServerOffsetMs = Number.isFinite(state.serverNow) ? state.serverNow - Date.now() : 0;
+    if (!timerDisplayInterval) timerDisplayInterval = setInterval(renderTimerState, 1000);
+    renderTimerState();
+});
+
 emergencyMeetingButton.addEventListener('click', () => {
     socket.emit('host:meeting_toggle', { roomCode: displayCode.textContent });
 });
 
 completeSabotageButton.addEventListener('click', () => {
     socket.emit('host:complete_sabotage', { roomCode: displayCode.textContent });
+});
+
+endGameButton.addEventListener('click', () => {
+    socket.emit('host:end_game', { roomCode: displayCode.textContent });
 });
 
 hostForm.addEventListener('submit', (event) => {
@@ -109,14 +169,14 @@ socket.on('host:started_game', (data) => {
 socket.on('meeting:state', ({ phase, active }) => {
     clearTimeout(resultsContinueTimeout);
     resultsContinueTimeout = null;
-    const currentPhase = phase || (active ? 'meeting' : 'none');
-    emergencyMeetingButton.textContent = currentPhase === 'meeting'
-        ? 'End Meeting (Start Voting)'
-        : currentPhase === 'voting'
-            ? 'End Voting'
-            : currentPhase === 'results'
-                ? 'Continue Past Results'
-            : 'Emergency Meeting';
+    const currentPhase = phase || (active ? 'called' : 'none');
+    const buttonLabels = {
+        called: 'Start Discussion',
+        discussion: 'End Discussion (Start Voting)',
+        voting: 'End Voting',
+        results: 'Continue Past Results'
+    };
+    emergencyMeetingButton.textContent = buttonLabels[currentPhase] || 'Emergency Meeting';
     emergencyMeetingButton.disabled = currentPhase === 'results';
 });
 
@@ -139,7 +199,11 @@ socket.on('sabotage:state', ({ active }) => {
 socket.on('game:ended', ({ title, message } = {}) => {
     clearTimeout(resultsContinueTimeout);
     clearInterval(gameResultCooldownTimer);
+    clearInterval(timerDisplayInterval);
     resultsContinueTimeout = null;
+    timerDisplayInterval = null;
+    timerState = null;
+    renderTimerState();
     emergencyMeetingButton.disabled = true;
     completeSabotageButton.disabled = true;
 
@@ -166,11 +230,26 @@ socket.on('game:ended', ({ title, message } = {}) => {
 });
 
 document.getElementById('confirmGameResult').addEventListener('click', () => {
-    if (document.getElementById('confirmGameResult').disabled) return;
-    const popup = document.getElementById('gameResultPopup');
-    popup.style.display = 'none';
-    popup.setAttribute('aria-hidden', 'true');
-    window.location.reload();
+    const continueButton = document.getElementById('confirmGameResult');
+    if (continueButton.disabled) return;
+
+    continueButton.disabled = true;
+    socket.timeout(5000).emit(
+        'host:close_game',
+        { roomCode: displayCode.textContent },
+        (error, result = {}) => {
+            if (error || result.success !== true) {
+                continueButton.disabled = false;
+                alert(error ? 'Could not reach the server to close the game.' : result.message);
+                return;
+            }
+
+            const popup = document.getElementById('gameResultPopup');
+            popup.style.display = 'none';
+            popup.setAttribute('aria-hidden', 'true');
+            window.location.reload();
+        }
+    );
 });
 
 function downloadGameAnalytics() {

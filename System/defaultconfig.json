@@ -1,10 +1,33 @@
 {
   "gameSettings": {
     "impostorCount": 1,
-    "killCooldownSeconds": 30,
-    "discussionTimeSeconds": 60,
-    "votingTimeSeconds": 45,
     "emergencyMeetingsPerPlayer": 2
+  },
+  "timers": {
+    "killCooldown": {
+      "enabled": true,
+      "timeSeconds": 30
+    },
+    "sabotageCooldown": {
+      "enabled": true,
+      "timeSeconds": 30
+    },
+    "discussion": {
+      "enabled": true,
+      "timeSeconds": 60
+    },
+    "voting": {
+      "enabled": true,
+      "timeSeconds": 45
+    },
+    "game": {
+      "enabled": true,
+      "timeMinutes": 20
+    },
+    "sabotage": {
+      "enabled": true,
+      "timeSeconds": 30
+    }
   },
   "tasks": [
     {

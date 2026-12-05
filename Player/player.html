@@ -25,7 +25,18 @@
         </div>
 
         <div id="gameplayView" style="display: none;">
+            <div id="gameTimerBadge" class="game-timer-badge" aria-label="Game timer" style="display:none;">
+                <span id="gameTimerText"></span>
+                <span id="gameTimerPausedLabel"></span>
+                <span class="material-symbols-outlined" aria-hidden="true">timer</span>
+            </div>
+            <div id="playerIconBadge" class="player-icon-badge" aria-label="Your assigned icon" style="display:none;">
+                <span id="playerCurrentIcon" class="material-symbols-outlined" aria-hidden="true"></span>
+            </div>
             <h2 style="text-align: center;">Among Us Live</h2>
+            <section id="timerPanel" aria-label="Game timers" style="display:none;">
+                <ul id="timerList"></ul>
+            </section>
             <button class="collapsibleButton">Role</button>
             <div id="info" class="collapsible">
                 <h2>Your role is: <span id="roleDisplay"></span></h2>
@@ -57,25 +68,30 @@
                 </button>
                 <button id="killPlayer" onClick="killPlayer()">
                     <span class="material-symbols-outlined" style="font-size: 48px;">sports_martial_arts</span>
-                    <span>Kill Player</span>
+                    <span id="killPlayerText">Kill Player</span>
                 </button>
                 <button id="sabotageButton" onClick="sabotage()" style="display:none;">
                     <span class="material-symbols-outlined" style="font-size: 48px;">warning</span>
-                    <span>Sabotage</span>
+                    <span id="sabotageButtonText">Sabotage</span>
                 </button>
             </div>
         <div id="emergencyPopup" role="alertdialog" aria-modal="true" aria-hidden="true" style="display:none;">
             <h1>Emergency Meeting Called!</h1>
-            <h2>Meet together and discuss. Prepare to vote.</h2>
+            <h2>Wait for the host to start discussion.</h2>
+            <p id="emergencyCountdown" class="meeting-countdown" aria-live="polite"></p>
         </div>
         <div id="bodyFoundPopup" role="alertdialog" aria-modal="true" aria-hidden="true" style="display:none;">
             <h1>Dead Body Found!</h1>
             <h2 id="bodyFoundMessage">A body has been discovered. Meet at the reported location.</h2>
+            <p id="bodyFoundCountdown" class="meeting-countdown" aria-live="polite"></p>
         </div>
         <div id="sabotageAlertPopup" role="alertdialog" aria-modal="true" aria-labelledby="sabotageAlertTitle" aria-describedby="sabotageAlertDescription" aria-hidden="true" style="display:none;">
             <h1 id="sabotageAlertTitle">Sabotage!</h1>
             <h2 id="sabotageAlertDescription"></h2>
-            <button id="confirmSabotageAlert" type="button">Continue</button>
+            <div id="sabotageAlertAction">
+                <p id="sabotageCountdown" class="meeting-countdown" aria-live="polite"></p>
+                <button id="confirmSabotageAlert" type="button">Continue</button>
+            </div>
         </div>
         <div id="deadPopup" role="alertdialog" aria-modal="true" aria-hidden="true" style="display:none;">
             <h1 id="deadPopupTitle">You are Dead!</h1>
@@ -85,7 +101,7 @@
         <div id="killPlayerPicker" class="kill-player-picker" role="dialog" aria-modal="true" aria-labelledby="killPlayerPickerTitle" aria-hidden="true" style="display:none;">
             <div class="kill-player-picker-content">
                 <h2 id="killPlayerPickerTitle">Pick a Player to Kill</h2>
-                <ul id="killPlayerList" style="list-style: none; padding: 0;"></ul>
+                <ul id="killPlayerList" class="kill-player-list"></ul>
                 <button id="closeKillPlayerPicker" type="button" onclick="closeKillPlayerPicker()">Cancel</button>
             </div>
         </div>
@@ -105,6 +121,7 @@
         </div>
         <div id="voteScreen" aria-hidden="true" style="display:none;">
             <h2 id="voteScreenHeading">Pick the Impostor</h2>
+            <p id="voteCountdown" class="meeting-countdown" aria-live="polite"></p>
             <ul id="votePlayerList"></ul>
         </div>
         <div id="voteConfirmPopup" class="vote-confirm-picker" role="alertdialog" aria-modal="true" aria-labelledby="voteConfirmTitle" aria-hidden="true" style="display:none;">

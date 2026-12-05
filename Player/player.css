@@ -41,6 +41,11 @@ body.player-gradient-transition {
         --player-gradient-dark 1s ease-in-out,
         --player-gradient-mid 1s ease-in-out;
 }
+html.voting-screen-active,
+html.voting-screen-active body {
+    overflow:hidden;
+    overscroll-behavior:none;
+}
 form {
     flex-direction: column;
     justify-content:center;
@@ -104,6 +109,90 @@ form button {
     justify-content: center;
     margin:0;
     margin-top:25px;
+}
+.player-icon-badge {
+    position:fixed;
+    top:max(12px, env(safe-area-inset-top));
+    right:max(12px, env(safe-area-inset-right));
+    z-index:80;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:56px;
+    height:56px;
+    border:2px solid #ffffff;
+    border-radius:12px;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter:blur(20px);
+    color:white;
+}
+.player-icon-badge .material-symbols-outlined {
+    font-size:32px;
+}
+.game-timer-badge {
+    position:fixed;
+    top:max(12px, env(safe-area-inset-top));
+    left:max(12px, env(safe-area-inset-left));
+    z-index:80;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    min-width:56px;
+    height:56px;
+    padding:0 10px;
+    border:2px solid #ffffff;
+    border-radius:12px;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter:blur(20px);
+    color:white;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+}
+.game-timer-badge .material-symbols-outlined {
+    font-size:28px;
+}
+#timerPanel {
+    width:min(90%, 700px);
+    margin:0 auto 12px;
+    color:white;
+}
+#timerList {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:8px;
+    margin:0;
+    padding:0;
+    list-style:none;
+}
+#timerList li,
+.meeting-countdown {
+    padding:8px 12px;
+    border:1px solid rgba(255, 255, 255, 0.75);
+    border-radius:8px;
+    background-color:rgba(10, 10, 10, 0.45);
+    color:white;
+    font-weight:700;
+    text-align:center;
+    margin-inline:auto;
+}
+.meeting-countdown:empty {
+    display:none;
+}
+#sabotageAlertAction {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    min-height:50px;
+    margin-top:16px;
+}
+#sabotageCountdown,
+#confirmSabotageAlert {
+    box-sizing:border-box;
+    width:min(80%, 300px);
+    margin:0;
 }
 #info h2 {
     text-align: center;
@@ -266,6 +355,38 @@ form button {
     border-radius:8px;
     background-color:#111111;
     text-align:center;
+}
+.kill-player-list {
+    list-style:none;
+    padding:0;
+}
+.kill-icon-grid {
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:10px;
+}
+.kill-icon-choice {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    aspect-ratio:1;
+    border:2px solid #ff0000;
+    border-radius:8px;
+    background-color:rgba(10, 10, 10, 0.2);
+    backdrop-filter:blur(20px);
+    color:white;
+    cursor:pointer;
+}
+.kill-icon-choice .material-symbols-outlined {
+    font-size:40px;
+}
+.kill-icon-choice:hover {
+    background-color:rgba(255, 0, 0, 0.35);
+}
+.kill-icon-choice:disabled {
+    opacity:0.6;
+    cursor:wait;
 }
 #bodyFoundPicker .kill-player-picker-content {
     border-color:#ffffff;
@@ -564,17 +685,18 @@ form button {
 }
 #voteScreen {
     display:none;
-    width:100vw;
+    box-sizing:border-box;
+    width:100%;
     height:100vh;
+    height:100dvh;
     margin:0;
     padding:0px;
-    position:absolute;
+    position:fixed;
+    inset:0;
     background-color:#111111;
     justify-content: center;
     flex-direction:column;
-    top:0;
-    left:0;
-    overflow:auto;
+    overflow:hidden;
     z-index:90;
 }
 #voteScreen h2 {
@@ -592,7 +714,9 @@ form button {
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     gap:10px;
     flex-grow:1;
-    overflow:scroll;
+    min-height:0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
 }
 #votePlayerList li {
     padding:8px;

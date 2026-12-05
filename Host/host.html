@@ -39,12 +39,15 @@
                     <button class="hostControl">Change Player Status</button>
                     <button class="hostControl">Sabotages</button>
                     <button class="hostControl">Remove Player</button>
-                    <button class="hostControl">End Game</button>
+                    <button class="hostControl" id="hostEndGame">End Game</button>
                 </div>
                 <div id="hostGameActions" aria-label="Host game actions">
                     <button class="hostControl" id="hostEmergencyMeeting">Emergency Meeting</button>
                     <button class="hostControl" id="hostCompleteSabotage" disabled>Complete Sabotage</button>
                 </div>
+                <section id="hostTimerPanel" aria-label="Game timers" style="display:none;">
+                    <ul id="hostTimerList"></ul>
+                </section>
                 <div id="gameUpdates" aria-label="Game updates">
                     <h3>Game Updates</h3>
                     <ul id="updateList" role="log" aria-live="polite" aria-relevant="additions">

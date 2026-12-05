@@ -2,8 +2,11 @@
 var inGame = false;
 let currentRole = null;
 let currentTeam = null;
+let currentIcon = null;
 let currentPlayerId = null;
 let knownPlayers = [];
+let pendingKillTargetId = null;
+let activeKillChallenge = null;
 let selectedPlayerColor;
 const randomGradientAngle = Math.floor(Math.random() * 359);
 const playerGradientAngle = randomGradientAngle < 45
@@ -17,6 +20,9 @@ let voteSubmitting = false;
 let voteRevealIndex = 0;
 let voteRevealTimer = null;
 let gameResultCooldownTimer = null;
+let timerState = null;
+let timerServerOffsetMs = 0;
+let timerDisplayInterval = null;
 const { getPlayerTextColor, isValidPlayerColor, randomPlayerColor } = window.PlayerColors;
 
 //Elements
@@ -62,6 +68,92 @@ function applyPlayerColor(element, color) {
     element.classList.add('player-entry');
     element.style.backgroundColor = color;
     element.style.color = getPlayerTextColor(color);
+}
+
+function formatTimer(milliseconds) {
+    const totalSeconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function getTimerRemainingMs(timer) {
+    if (!timer) return null;
+    if (Number.isFinite(timer.endsAt)) {
+        return Math.max(0, timer.endsAt - (Date.now() + timerServerOffsetMs));
+    }
+    return Number.isFinite(timer.remainingMs) ? Math.max(0, timer.remainingMs) : null;
+}
+
+function renderTimerState() {
+    const timerList = document.getElementById('timerList');
+    const timerPanel = document.getElementById('timerPanel');
+    const gameTimerBadge = document.getElementById('gameTimerBadge');
+    const discussionCountdown = getTimerRemainingMs(timerState?.discussion);
+    const votingCountdown = getTimerRemainingMs(timerState?.voting);
+    const sabotageCountdown = getTimerRemainingMs(timerState?.sabotage);
+    const gameCountdown = getTimerRemainingMs(timerState?.game);
+    const gameTimerEnabled = timerState?.game?.enabled === true;
+    gameTimerBadge.style.display = gameTimerEnabled ? 'flex' : 'none';
+    document.getElementById('gameTimerText').textContent =
+        gameTimerEnabled && gameCountdown !== null ? formatTimer(gameCountdown) : '';
+    document.getElementById('gameTimerPausedLabel').textContent =
+        gameTimerEnabled && timerState.game.paused ? 'Paused' : '';
+    gameTimerBadge.setAttribute('aria-label', gameTimerEnabled
+        ? `Game timer ${formatTimer(gameCountdown)}${timerState.game.paused ? ', paused' : ''}`
+        : 'Game timer');
+    document.getElementById('emergencyCountdown').textContent =
+        discussionCountdown === null ? '' : `Discussion ends in ${formatTimer(discussionCountdown)}`;
+    document.getElementById('bodyFoundCountdown').textContent =
+        discussionCountdown === null ? '' : `Discussion ends in ${formatTimer(discussionCountdown)}`;
+    document.getElementById('voteCountdown').textContent =
+        currentMeetingPhase === 'discussion'
+            ? discussionCountdown === null ? 'Discussion' : `Discussion: ${formatTimer(discussionCountdown)}`
+            : votingCountdown === null ? '' : `Voting ends in ${formatTimer(votingCountdown)}`;
+    document.getElementById('sabotageCountdown').textContent =
+        timerState?.sabotage?.enabled && timerState.sabotage.title && sabotageCountdown !== null
+            ? `Impostors win in ${formatTimer(sabotageCountdown)}`
+            : '';
+    const showSabotageCountdown = Boolean(
+        timerState?.sabotage?.enabled && timerState.sabotage.title && sabotageCountdown !== null
+    );
+    document.getElementById('sabotageCountdown').style.display = showSabotageCountdown ? 'block' : 'none';
+    document.getElementById('confirmSabotageAlert').style.display = showSabotageCountdown ? 'none' : '';
+
+    timerList.replaceChildren();
+    const addTimer = (label, remainingMs, suffix = '') => {
+        if (remainingMs === null) return;
+        const item = document.createElement('li');
+        item.textContent = `${label}: ${formatTimer(remainingMs)}${suffix}`;
+        timerList.appendChild(item);
+    };
+
+    if (currentTeam === 'Impostor') {
+        const killCooldown = getTimerRemainingMs(timerState?.killCooldown);
+        const sabotageCooldown = getTimerRemainingMs(timerState?.sabotageCooldown);
+        if (killCooldown > 0) addTimer('Kill cooldown', killCooldown);
+        if (sabotageCooldown > 0) addTimer('Sabotage cooldown', sabotageCooldown);
+    }
+    if (timerState?.sabotage?.enabled && timerState.sabotage.title) {
+        addTimer(
+            `${timerState.sabotage.title}`,
+            getTimerRemainingMs(timerState.sabotage)
+        );
+    }
+    timerPanel.style.display = timerList.childElementCount > 0 ? 'block' : 'none';
+
+    const killCooldown = currentTeam === 'Impostor'
+        ? getTimerRemainingMs(timerState?.killCooldown)
+        : null;
+    const sabotageCooldown = currentTeam === 'Impostor'
+        ? getTimerRemainingMs(timerState?.sabotageCooldown)
+        : null;
+    document.getElementById('killPlayerText').textContent = killCooldown > 0
+        ? `Kill Player (${formatTimer(killCooldown)})`
+        : 'Kill Player';
+    document.getElementById('sabotageButtonText').textContent = sabotageCooldown > 0
+        ? `Sabotage (${formatTimer(sabotageCooldown)})`
+        : 'Sabotage';
 }
 
 selectedPlayerColor = randomPlayerColor();
@@ -116,6 +208,14 @@ joinForm.addEventListener('submit', function(e) {
 
 // In player.js
 const socket = io();
+
+socket.on('timers:state', (state) => {
+    if (!state || typeof state !== 'object') return;
+    timerState = state;
+    timerServerOffsetMs = Number.isFinite(state.serverNow) ? state.serverNow - Date.now() : 0;
+    if (!timerDisplayInterval) timerDisplayInterval = setInterval(renderTimerState, 1000);
+    renderTimerState();
+});
 
 function joinLobby() {
     const name = playerNameInput.value.trim();
@@ -357,8 +457,45 @@ document.getElementById('confirmVoteNo').addEventListener('click', () => {
 
 function renderKillPlayerPicker() {
     const list = document.getElementById('killPlayerList');
+    const heading = document.getElementById('killPlayerPickerTitle');
     list.replaceChildren();
 
+    if (activeKillChallenge) {
+        heading.textContent = `Select ${activeKillChallenge.targetName}'s icon`;
+        list.className = 'kill-player-list kill-icon-grid';
+        activeKillChallenge.choices.forEach((choice) => {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            const icon = document.createElement('span');
+            button.type = 'button';
+            button.className = 'kill-icon-choice';
+            button.setAttribute('aria-label', choice.name);
+            button.title = choice.name;
+            icon.className = 'material-symbols-outlined';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = choice.icon;
+            button.appendChild(icon);
+            button.addEventListener('click', () => {
+                if (!activeKillChallenge) return;
+                list.querySelectorAll('button').forEach((choiceButton) => {
+                    choiceButton.disabled = true;
+                });
+                socket.emit('player:kill_player', {
+                    targetId: activeKillChallenge.targetId,
+                    challengeId: activeKillChallenge.challengeId,
+                    selectedIcon: choice.icon
+                });
+            });
+            item.appendChild(button);
+            list.appendChild(item);
+        });
+        return;
+    }
+
+    heading.textContent = pendingKillTargetId
+        ? 'Preparing icon check...'
+        : 'Pick a Player to Kill';
+    list.className = 'kill-player-list';
     const eligiblePlayers = knownPlayers.filter((player) =>
         player.connected && player.canBeKilled && !player.dead &&
         player.id && player.id !== currentPlayerId
@@ -378,11 +515,15 @@ function renderKillPlayerPicker() {
         button.className = 'kill-player-target';
         button.textContent = player.name;
         applyPlayerColor(button, player.color);
+        button.disabled = pendingKillTargetId !== null;
         button.addEventListener('click', () => {
+            if (pendingKillTargetId !== null) return;
+            pendingKillTargetId = player.id;
             list.querySelectorAll('button').forEach((targetButton) => {
                 targetButton.disabled = true;
             });
-            socket.emit('player:kill_player', { targetId: player.id });
+            renderKillPlayerPicker();
+            socket.emit('player:kill_challenge', { targetId: player.id });
         });
         item.appendChild(button);
         list.appendChild(item);
@@ -404,6 +545,10 @@ function closeKillPlayerPicker() {
     const picker = document.getElementById('killPlayerPicker');
     picker.style.display = 'none';
     picker.setAttribute('aria-hidden', 'true');
+    pendingKillTargetId = null;
+    activeKillChallenge = null;
+    document.getElementById('killPlayerPickerTitle').textContent = 'Pick a Player to Kill';
+    document.getElementById('killPlayerList').className = 'kill-player-list';
 }
 
 function renderBodyFoundPicker() {
@@ -556,8 +701,16 @@ socket.on('game_started', (data) => {
     isWaitingLobby = false;
     playerColor.style.display = 'none';
     sabotages = Array.isArray(data.sabotages) ? data.sabotages : [];
+    currentIcon = data.icon || null;
     currentTeam = data.team || data.role;
     updatePlayerRole(data.role);
+    const playerIconBadge = document.getElementById('playerIconBadge');
+    const playerCurrentIcon = document.getElementById('playerCurrentIcon');
+    playerCurrentIcon.textContent = currentIcon || '';
+    playerIconBadge.style.display = currentIcon ? 'flex' : 'none';
+    playerIconBadge.setAttribute('aria-label', currentIcon
+        ? `Your assigned icon: ${data.iconLabel || currentIcon}`
+        : 'Your assigned icon');
 
     document.getElementById('gameplayView').style.display = 'block';
     document.getElementById('main').style.display = 'none';
@@ -626,7 +779,31 @@ socket.on('player:kill_result', ({ success, message }) => {
         return;
     }
 
+    pendingKillTargetId = null;
+    activeKillChallenge = null;
     alert(message);
+    renderKillPlayerPicker();
+});
+
+socket.on('player:kill_challenge_result', ({ success, challengeId, targetId, targetName, choices, message }) => {
+    const picker = document.getElementById('killPlayerPicker');
+    if (picker.getAttribute('aria-hidden') !== 'false') return;
+
+    if (!success) {
+        pendingKillTargetId = null;
+        alert(message);
+        renderKillPlayerPicker();
+        return;
+    }
+
+    if (targetId !== pendingKillTargetId || !Array.isArray(choices) || choices.length !== 6) {
+        pendingKillTargetId = null;
+        renderKillPlayerPicker();
+        return;
+    }
+
+    activeKillChallenge = { challengeId, targetId, targetName, choices };
+    pendingKillTargetId = null;
     renderKillPlayerPicker();
 });
 
@@ -686,7 +863,12 @@ socket.on('voting:results', (results) => {
 socket.on('game:ended', ({ title, message } = {}) => {
     clearTimeout(voteRevealTimer);
     clearInterval(gameResultCooldownTimer);
+    clearInterval(timerDisplayInterval);
+    timerDisplayInterval = null;
+    timerState = null;
+    renderTimerState();
     currentMeetingPhase = 'none';
+    document.documentElement.classList.remove('voting-screen-active');
     closeVoteConfirmPopup();
     closeKillPlayerPicker();
     closeBodyFoundPicker();
@@ -731,6 +913,8 @@ document.getElementById('confirmGameResult').addEventListener('click', () => {
 socket.on('sabotage:started', ({ title, description }) => {
     document.getElementById('sabotageAlertTitle').textContent = title;
     document.getElementById('sabotageAlertDescription').textContent = description;
+    document.getElementById('confirmSabotageAlert').style.display =
+        timerState?.sabotage?.enabled ? 'none' : '';
     const popup = document.getElementById('sabotageAlertPopup');
     popup.style.display = 'flex';
     popup.setAttribute('aria-hidden', 'false');
@@ -739,6 +923,8 @@ socket.on('sabotage:started', ({ title, description }) => {
 socket.on('sabotage:completed', ({ title }) => {
     document.getElementById('sabotageAlertTitle').textContent = 'Sabotage Resolved';
     document.getElementById('sabotageAlertDescription').textContent = `${title} has been completed.`;
+    document.getElementById('sabotageCountdown').textContent = '';
+    document.getElementById('confirmSabotageAlert').style.display = '';
     const popup = document.getElementById('sabotageAlertPopup');
     popup.style.display = 'flex';
     popup.setAttribute('aria-hidden', 'false');
@@ -799,16 +985,17 @@ function emergencyMeeting() {
 socket.on('meeting:state', ({ active, phase, type, bodyName, reporterName }) => {
     const emergencyPopup = document.getElementById('emergencyPopup');
     const bodyFoundPopup = document.getElementById('bodyFoundPopup');
-    const showBodyFound = active && type === 'body_found';
+    const nextPhase = phase || (active ? 'called' : 'none');
+    const showCalledPopup = active && nextPhase === 'called';
+    const showBodyFound = showCalledPopup && type === 'body_found';
     const voteScreen = document.getElementById('voteScreen');
-    const nextPhase = phase || (active ? 'meeting' : 'none');
 
-    emergencyPopup.style.display = active && !showBodyFound ? 'flex' : 'none';
-    emergencyPopup.setAttribute('aria-hidden', String(!(active && !showBodyFound)));
+    emergencyPopup.style.display = showCalledPopup && !showBodyFound ? 'flex' : 'none';
+    emergencyPopup.setAttribute('aria-hidden', String(!(showCalledPopup && !showBodyFound)));
     bodyFoundPopup.style.display = showBodyFound ? 'flex' : 'none';
     bodyFoundPopup.setAttribute('aria-hidden', String(!showBodyFound));
 
-    if (nextPhase === 'meeting' || (nextPhase === 'voting' && currentMeetingPhase !== 'voting')) {
+    if (nextPhase === 'called' || (nextPhase === 'voting' && currentMeetingPhase !== 'voting')) {
         selectedVoteId = null;
         voteSubmitted = false;
         voteSubmitting = false;
@@ -819,14 +1006,24 @@ socket.on('meeting:state', ({ active, phase, type, bodyName, reporterName }) => 
         closeVoteConfirmPopup();
     }
     currentMeetingPhase = nextPhase;
+    renderTimerState();
 
-    const showVoteScreen = currentMeetingPhase === 'voting' || currentMeetingPhase === 'results';
+    const showVoteScreen = currentMeetingPhase === 'discussion' ||
+        currentMeetingPhase === 'voting' || currentMeetingPhase === 'results';
     voteScreen.style.display = showVoteScreen ? 'flex' : 'none';
     voteScreen.setAttribute('aria-hidden', String(!showVoteScreen));
+    document.documentElement.classList.toggle('voting-screen-active', showVoteScreen);
     if (active || showVoteScreen) {
         scrollMeetingToTop();
     }
-    if (currentMeetingPhase === 'voting') {
+    if (currentMeetingPhase === 'discussion') {
+        clearTimeout(voteRevealTimer);
+        voteRevealIndex = 0;
+        const votePlayerList = document.getElementById('votePlayerList');
+        votePlayerList.replaceChildren();
+        votePlayerList.style.display = 'none';
+        document.getElementById('voteScreenHeading').textContent = 'Discussion';
+    } else if (currentMeetingPhase === 'voting') {
         renderVotePlayerList();
     } else if (currentMeetingPhase === 'results') {
         clearTimeout(voteRevealTimer);
