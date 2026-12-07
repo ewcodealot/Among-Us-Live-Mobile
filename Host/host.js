@@ -14,7 +14,21 @@ let gameAnalyticsFilename = '';
 let timerState = null;
 let timerServerOffsetMs = 0;
 let timerDisplayInterval = null;
+let currentMeetingPhase = 'none';
 const { getPlayerTextColor, isValidPlayerColor } = window.PlayerColors;
+const meetingAlarm = document.getElementById('meetingAlarm');
+
+function playMeetingAlarm() {
+    meetingAlarm.currentTime = 0;
+    meetingAlarm.play().catch((error) => {
+        console.warn('Could not play the meeting alarm.', error);
+    });
+}
+
+function stopMeetingAlarm() {
+    meetingAlarm.pause();
+    meetingAlarm.currentTime = 0;
+}
 
 function applyPlayerColor(element, color) {
     if (!isValidPlayerColor(color)) return;
@@ -126,6 +140,7 @@ socket.on('error_message', (message) => {
 
 function triggerStartGame() {
     socket.emit('host:start_game', { roomCode: displayCode.textContent });
+    document.getElementById('hbutton').style.display = "none";
 }
 
 socket.on('update_player_list', (players) => {
@@ -170,6 +185,12 @@ socket.on('meeting:state', ({ phase, active }) => {
     clearTimeout(resultsContinueTimeout);
     resultsContinueTimeout = null;
     const currentPhase = phase || (active ? 'called' : 'none');
+    if (active && currentPhase === 'called' && currentMeetingPhase !== 'called') {
+        playMeetingAlarm();
+    } else if (!active || currentPhase !== 'called') {
+        stopMeetingAlarm();
+    }
+    currentMeetingPhase = currentPhase;
     const buttonLabels = {
         called: 'Start Discussion',
         discussion: 'End Discussion (Start Voting)',

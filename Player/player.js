@@ -31,6 +31,19 @@ const joinForm = document.getElementById("joinForm");
 const playerNameInput = document.getElementById('playerName');
 const playerColor = document.getElementById('playerColor');
 const playerColorSelect = document.getElementById('playerColorSelect');
+const meetingAlarm = document.getElementById('meetingAlarm');
+
+function playMeetingAlarm() {
+    meetingAlarm.currentTime = 0;
+    meetingAlarm.play().catch((error) => {
+        console.warn('Could not play the meeting alarm.', error);
+    });
+}
+
+function stopMeetingAlarm() {
+    meetingAlarm.pause();
+    meetingAlarm.currentTime = 0;
+}
 
 function colorStorageKey(name) {
     return `amongUsLive:playerColor:${name.trim().toLowerCase()}`;
@@ -989,6 +1002,12 @@ socket.on('meeting:state', ({ active, phase, type, bodyName, reporterName }) => 
     const showCalledPopup = active && nextPhase === 'called';
     const showBodyFound = showCalledPopup && type === 'body_found';
     const voteScreen = document.getElementById('voteScreen');
+
+    if (showCalledPopup && currentMeetingPhase !== 'called') {
+        playMeetingAlarm();
+    } else if (!showCalledPopup) {
+        stopMeetingAlarm();
+    }
 
     emergencyPopup.style.display = showCalledPopup && !showBodyFound ? 'flex' : 'none';
     emergencyPopup.setAttribute('aria-hidden', String(!(showCalledPopup && !showBodyFound)));

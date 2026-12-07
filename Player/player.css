@@ -741,6 +741,7 @@ form button {
 .vote-option-dead {
     border-color:#ff0000 !important;
     cursor:not-allowed !important;
+    opacity:0.6 !important;
 }
 .vote-option[aria-disabled="true"] {
     cursor:not-allowed;
