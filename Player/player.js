@@ -552,12 +552,14 @@ function killPlayer() {
     const picker = document.getElementById('killPlayerPicker');
     picker.style.display = 'flex';
     picker.setAttribute('aria-hidden', 'false');
+    socket.emit('player:kill_picker_state', { open: true });
 }
 
 function closeKillPlayerPicker() {
     const picker = document.getElementById('killPlayerPicker');
     picker.style.display = 'none';
     picker.setAttribute('aria-hidden', 'true');
+    socket.emit('player:kill_picker_state', { open: false });
     pendingKillTargetId = null;
     activeKillChallenge = null;
     document.getElementById('killPlayerPickerTitle').textContent = 'Pick a Player to Kill';
@@ -666,6 +668,7 @@ function updatePlayerRole(role) {
     document.getElementById('roleDisplay').textContent = role;
 
     const isDead = role === 'Dead';
+    document.getElementById('deadScreenOverlay').style.display = isDead ? 'block' : 'none';
     const isDeadImpostor = isDead && currentTeam === 'Impostor';
     const canShowActions = !isDead || isDeadImpostor;
     document.getElementById('actionsTab').style.display = canShowActions ? '' : 'none';
@@ -768,6 +771,15 @@ socket.on('game_started', (data) => {
             }
         });
     });
+});
+
+socket.on('player:icon_updated', ({ icon, iconLabel }) => {
+    currentIcon = icon;
+    document.getElementById('playerCurrentIcon').textContent = currentIcon;
+    document.getElementById('playerIconBadge').setAttribute(
+        'aria-label',
+        `Your assigned icon: ${iconLabel || currentIcon}`
+    );
 });
 
 socket.on('players:state', ({ players, playerId }) => {
@@ -879,6 +891,7 @@ socket.on('game:ended', ({ title, message } = {}) => {
     clearInterval(timerDisplayInterval);
     timerDisplayInterval = null;
     timerState = null;
+    document.getElementById('deadScreenOverlay').style.display = 'none';
     renderTimerState();
     currentMeetingPhase = 'none';
     document.documentElement.classList.remove('voting-screen-active');
